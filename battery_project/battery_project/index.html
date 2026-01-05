@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Battery Pack SOH Assistant</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --bg-alt: #020617;
+            --card: #020617;
+            --accent: #38bdf8;
+            --accent-soft: rgba(56, 189, 248, 0.12);
+            --accent-strong: #0ea5e9;
+            --text-main: #e5e7eb;
+            --text-muted: #9ca3af;
+            --danger: #f97373;
+            --radius-lg: 18px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+                sans-serif;
+            background: radial-gradient(circle at top left, #0f172a, #020617 55%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 1100px;
+            margin: 24px;
+            display: grid;
+            grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr);
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .app-shell {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: linear-gradient(
+                    135deg,
+                    rgba(148, 163, 184, 0.08),
+                    transparent
+                ),
+                var(--card);
+            border-radius: 24px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            padding: 20px 22px;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.9);
+        }
+
+        /* LEFT SIDEBAR */
+
+        .app-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .app-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #e5e7eb, #0ea5e9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #020617;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.8);
+        }
+
+        .app-title-text h1 {
+            font-size: 1.25rem;
+            margin: 0;
+        }
+
+        .app-title-text p {
+            margin: 2px 0 0;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 12px 0 8px;
+        }
+
+        .pill {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            color: var(--text-muted);
+        }
+
+        .pill.accent {
+            border-color: rgba(56, 189, 248, 0.7);
+            background: var(--accent-soft);
+            color: var(--accent-strong);
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .stat-card {
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 16px;
+            padding: 10px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-size: 0.95rem;
+            margin-top: 4px;
+        }
+
+        .stat-highlight {
+            color: var(--accent-strong);
+            font-weight: 600;
+        }
+
+        .threshold-box {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px dashed rgba(148, 163, 184, 0.5);
+            background: rgba(15, 23, 42, 0.85);
+            font-size: 0.8rem;
+        }
+
+        .threshold-box label {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text-muted);
+        }
+
+        .threshold-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .threshold-row input {
+            flex: 0 0 80px;
+            padding: 6px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            background: #020617;
+            color: var(--text-main);
+            outline: none;
+        }
+
+        .threshold-row button {
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: none;
+            background: var(--accent-strong);
+            color: #020617;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .threshold-row button:hover {
+            filter: brightness(1.05);
+        }
+
+        .hint {
+            font-size: 0.75rem;
+            margin-top: 6px;
+            color: var(--text-muted);
+        }
+
+        /* RIGHT – CHAT PANEL */
+
+        .chat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .chat-header h2 {
+            font-size: 1rem;
+            margin: 0;
+        }
+
+        .chat-header span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .chat-window {
+            margin-top: 10px;
+            border-radius: 18px;
+            background: radial-gradient(circle at top, #020617, #020617 60%);
+            border: 1px solid rgba(30, 64, 175, 0.7);
+            min-height: 260px;
+            max-height: 440px;
+            padding: 12px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .msg {
+            max-width: 82%;
+            margin: 6px 0;
+            padding: 9px 11px;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .msg-user {
+            margin-left: auto;
+            background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+            color: #020617;
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg-bot {
+            margin-right: auto;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg-meta {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-bottom: 2px;
+        }
+
+        .msg-error {
+            border-left: 3px solid var(--danger);
+            background: rgba(127, 29, 29, 0.3);
+        }
+
+        .chat-input-area {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .chat-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chat-input-row textarea {
+            flex: 1;
+            resize: none;
+            min-height: 48px;
+            max-height: 96px;
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            background: #020617;
+            color: var(--text-main);
+            outline: none;
+            font-size: 0.9rem;
+        }
+
+        .btn-main {
+            min-width: 96px;
+            border-radius: 14px;
+            border: none;
+            background: var(--accent-strong);
+            color: #020617;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            padding: 0 12px;
+        }
+
+        .btn-main:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        .btn-secondary {
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.7);
+            background: rgba(15, 23, 42, 1);
+            color: var(--text-main);
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 6px 10px;
+        }
+
+        .btn-secondary:hover:not(:disabled),
+        .btn-main:hover:not(:disabled) {
+            filter: brightness(1.05);
+        }
+
+        .chat-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .small-note {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+
+<body>
+<div class="app-shell">
+    <!-- LEFT PANEL -->
+    <aside class="panel">
+        <div class="app-title">
+            <div class="app-logo">SOH</div>
+            <div class="app-title-text">
+                <h1>Battery Pack SOH Assistant</h1>
+                <p>Vision + Linear Regression for 21-cell packs</p>
+            </div>
+        </div>
+
+        <div class="pill-row">
+            <span class="pill accent">SOH Analysis</span>
+            <span class="pill">21-Cell Voltage Input</span>
+            <span class="pill">Linear Regression</span>
+            <span class="pill">Gemini Chatbot</span>
+        </div>
+
+        <p style="font-size: 0.85rem; margin-top: 8px; color: var(--text-muted);">
+            Ask technical questions about battery health, or run a simulated SOH
+            check using real project data. The model analyzes voltages (U1–U21)
+            and predicts State of Health.
+        </p>
+
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Model Type</div>
+                <div class="stat-value">Linear Regression + Gemini</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Input Features</div>
+                <div class="stat-value"><span class="stat-highlight">21</span> cell
+                    voltages + SOH
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Typical Use</div>
+                <div class="stat-value">Pack screening &amp; education</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Project Context</div>
+                <div class="stat-value">University battery SOH study</div>
+            </div>
+        </div>
+
+        <div class="threshold-box">
+            <label for="threshold-input">SOH Threshold</label>
+            <div class="threshold-row">
+                <input id="threshold-input" type="number" step="0.01" min="0" max="1"
+                       value="0.60" />
+                <button type="button" onclick="applyThreshold()">Apply</button>
+            </div>
+            <div class="hint">
+                Used to classify <span class="stat-highlight">Healthy</span> vs
+                <span style="color: #fca5a5;">Unhealthy</span> packs on the backend.
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT PANEL -->
+    <main class="panel">
+        <div class="chat-header">
+            <h2>Chat with the SOH Assistant</h2>
+            <span id="status-indicator">Backend: <strong>disconnected</strong></span>
+        </div>
+
+        <div id="chat-window" class="chat-window">
+            <div class="msg msg-bot">
+                <div class="msg-meta">Assistant · Intro</div>
+                Hi! I’m your Battery Pack SOH Assistant. You can:
+                <ul style="padding-left: 18px; margin: 6px 0;">
+                    <li>Ask general questions about SOH and Li-ion packs.</li>
+                    <li>Type <code>check</code> to run a random SOH test sample.</li>
+                    <li>Adjust the SOH threshold in the left panel.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="chat-input-area">
+            <div class="chat-input-row">
+                <textarea
+                        id="user-input"
+                        placeholder="Ask a question (e.g., 'Explain how SOH is estimated from U1–U21')..."
+                ></textarea>
+                <button id="send-btn" class="btn-main" type="button" onclick="sendMessage()">
+                    Send
+                </button>
+            </div>
+            <div class="chat-actions">
+                <button class="btn-secondary" type="button" onclick="runCheck()">
+                    ▶ Run Random SOH Check
+                </button>
+                <span class="small-note">
+                    Tip: The API endpoints are defined in <code>app.py</code> on your server.
+                </span>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const chatWindow = document.getElementById("chat-window");
+    const userInput = document.getElementById("user-input");
+    const sendBtn = document.getElementById("send-btn");
+    const statusIndicator = document.getElementById("status-indicator");
+    const thresholdInput = document.getElementById("threshold-input");
+
+    function addMessage(text, from = "bot", isError = false) {
+        const msg = document.createElement("div");
+        msg.classList.add("msg");
+        msg.classList.add(from === "user" ? "msg-user" : "msg-bot");
+        if (isError) msg.classList.add("msg-error");
+
+        const meta = document.createElement("div");
+        meta.classList.add("msg-meta");
+        meta.textContent = from === "user" ? "You" : (isError ? "System · Error" : "Assistant");
+
+        const body = document.createElement("div");
+        body.innerHTML = text.replace(/\n/g, "<br/>");
+
+        msg.appendChild(meta);
+        msg.appendChild(body);
+        chatWindow.appendChild(msg);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        if (!text) return;
+
+        addMessage(text, "user");
+        userInput.value = "";
+        sendBtn.disabled = true;
+
+        try {
+            const res = await fetch("/api/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: text })
+            });
+
+            if (!res.ok) {
+                throw new Error("HTTP " + res.status);
+            }
+
+            const data = await res.json();
+            addMessage(data.reply || "[No reply from server]");
+            updateStatus(true);
+        } catch (err) {
+            console.error(err);
+            addMessage("Could not reach backend. Is the Flask server running?", "bot", true);
+            updateStatus(false);
+        } finally {
+            sendBtn.disabled = false;
+        }
+    }
+
+    async function runCheck() {
+        addMessage("Running a random SOH check sample…", "user");
+
+        try {
+            const res = await fetch("/api/check", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({})
+            });
+
+            if (!res.ok) {
+                throw new Error("HTTP " + res.status);
+            }
+
+            const data = await res.json();
+            let msg = data.reply || "[No reply from server]";
+            if (data.image_url) {
+                msg += `<br/><br/><img src="${data.image_url}" alt="Voltage plot" style="max-width:100%;border-radius:10px;margin-top:6px;border:1px solid rgba(148,163,184,0.4);"/>`;
+            }
+            addMessage(msg);
+            updateStatus(true);
+        } catch (err) {
+            console.error(err);
+            addMessage(
+                "Error during SOH check. Check the server logs for details.",
+                "bot",
+                true
+            );
+            updateStatus(false);
+        }
+    }
+
+    function applyThreshold() {
+        const value = parseFloat(thresholdInput.value);
+        if (Number.isNaN(value) || value <= 0 || value > 1) {
+            alert("Please enter a threshold between 0 and 1 (e.g., 0.60).");
+            return;
+        }
+        fetch("/api/threshold", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ threshold: value })
+        }).then((res) => {
+            if (res.ok) {
+                addMessage(
+                    `SOH threshold updated to <strong>${value.toFixed(2)}</strong> on the server.`,
+                    "bot"
+                );
+                updateStatus(true);
+            } else {
+                addMessage("Failed to update threshold on the backend.", "bot", true);
+            }
+        }).catch((err) => {
+            console.error(err);
+            addMessage("Could not reach backend for threshold update.", "bot", true);
+            updateStatus(false);
+        });
+    }
+
+    function updateStatus(connected) {
+        statusIndicator.innerHTML =
+            "Backend: <strong>" + (connected ? "connected" : "disconnected") + "</strong>";
+    }
+
+    userInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+</script>
+</body>
+</html>
